@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Online Voting System</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body { margin:0; font-family:Segoe UI, Arial; text-align:center; }
+
+body.login-bg {
+  background:url("login-bg.jpg") no-repeat center center fixed;
+  background-size:cover;
+}
+
+body.normal-bg {
+  background:linear-gradient(120deg,#007bff,#6610f2);
+  color:white;
+}
+
+.box {
+  background:rgba(255,255,255,0.95);
+  color:black;
+  padding:25px;
+  width:360px;
+  margin:80px auto;
+  border-radius:12px;
+  box-shadow:0 5px 20px rgba(0,0,0,0.3);
+}
+
+input, button { width:90%; padding:10px; margin:6px; }
+button { border:none; border-radius:6px; cursor:pointer; color:white; background:#007bff; }
+.red { background:#dc3545; }
+.gray { background:#6c757d; }
+.hidden { display:none; }
+
+.login-btn {
+  background:linear-gradient(90deg,#00c6ff,#0072ff);
+  font-weight:bold;
+  box-shadow:0 0 15px rgba(0,198,255,.9);
+  animation:glow 2s infinite;
+}
+@keyframes glow {
+  0%{box-shadow:0 0 10px rgba(0,198,255,.6);}
+  50%{box-shadow:0 0 25px rgba(0,198,255,1);}
+  100%{box-shadow:0 0 10px rgba(0,198,255,.6);}
+}
+</style>
+</head>
+
+<body class="login-bg">
+
+<h2 style="color:white;">ONLINE VOTING SYSTEM</h2>
+
+<!-- LOGIN -->
+<div class="box" id="loginBox">
+  <h3>Login</h3>
+  <input id="username" placeholder="Username">
+  <input id="password" type="password" placeholder="Password">
+  <button class="login-btn" onclick="login()">Login ✨</button>
+</div>
+
+<!-- ADMIN -->
+<div class="box hidden" id="adminBox">
+  <h3>Admin Dashboard</h3>
+
+  <h4>Create Poll</h4>
+  <input id="c1" placeholder="Candidate 1">
+  <input id="c2" placeholder="Candidate 2">
+  <button onclick="createPoll()">Create Poll</button>
+
+  <h4>Create User</h4>
+  <input id="newUser" placeholder="User ID">
+  <input id="newPass" type="password" placeholder="Password">
+  <button onclick="createUser()">Create User</button>
+
+  <h4>Poll Control</h4>
+  <button class="gray" onclick="completePoll()">Complete Poll & Show Result</button>
+
+  <h4>Change Admin Password</h4>
+  <input id="oldPass" type="password" placeholder="Old Password">
+  <input id="newAdminPass" type="password" placeholder="New Password">
+  <button onclick="changeAdminPassword()">Change Password</button>
+
+  <button class="red" onclick="logout()">Logout</button>
+</div>
+
+<!-- USER -->
+<div class="box hidden" id="userBox">
+  <h3>User Voting</h3>
+  <div id="voteArea"></div>
+  <button class="red" onclick="logout()">Logout</button>
+</div>
+
+<!-- RESULT -->
+<div class="box hidden" id="resultBox">
+  <h3>Voting Result</h3>
+  <div id="resultArea"></div>
+  <canvas id="chart" width="300" height="200"></canvas>
+  <button class="red" onclick="logout()">Logout</button>
+</div>
+
+<script>
+let ADMIN_USER = "ECET@IT";
+let ADMIN_PASS = localStorage.getItem("adminPass") || "ecet@it00";
+
+let users = JSON.parse(localStorage.getItem("users")) || {};
+let poll = JSON.parse(localStorage.getItem("poll")) || null;
+let votedUsers = JSON.parse(localStorage.getItem("votedUsers")) || [];
+let pollCompleted = JSON.parse(localStorage.getItem("pollCompleted")) || false;
+
+// LOGIN
+function login() {
+  let u=username.value, p=password.value;
+  if (u===ADMIN_USER && p===ADMIN_PASS) {
+    document.body.className="normal-bg";
+    loginBox.classList.add("hidden");
+    adminBox.classList.remove("hidden");
+  }
+  else if (users[u]===p) {
+    document.body.className="normal-bg";
+    localStorage.setItem("currentUser",u);
+    loginBox.classList.add("hidden");
+    userBox.classList.remove("hidden");
+    loadVoting();
+  } else alert("Invalid Login");
+}
+
+// LOGOUT
+function logout() {
+  localStorage.removeItem("currentUser");
+  adminBox.classList.add("hidden");
+  userBox.classList.add("hidden");
+  resultBox.classList.add("hidden");
+  loginBox.classList.remove("hidden");
+  document.body.className="login-bg";
+}
+
+// CREATE POLL
+function createPoll() {
+  poll={c1:c1.value,c2:c2.value,v1:0,v2:0};
+  pollCompleted=false;
+  localStorage.setItem("poll",JSON.stringify(poll));
+  localStorage.setItem("pollCompleted",false);
+  alert("Poll Created");
+}
+
+// CREATE USER
+function createUser() {
+  users[newUser.value]=newPass.value;
+  localStorage.setItem("users",JSON.stringify(users));
+  alert("User Created");
+}
+
+// USER VIEW
+function loadVoting() {
+  let user=localStorage.getItem("currentUser");
+  if (!poll) { voteArea.innerHTML="Poll not created yet"; return; }
+
+  if (pollCompleted) {
+    showResultForUser();
+    return;
+  }
+
+  if (votedUsers.includes(user)) {
+    voteArea.innerHTML="<b>Vote submitted.<br>Please wait for admin approval.</b>";
+  } else {
+    voteArea.innerHTML=`
+      <button onclick="vote(1)">${poll.c1}</button><br><br>
+      <button onclick="vote(2)">${poll.c2}</button>`;
+  }
+}
+
+// VOTE
+function vote(c) {
+  let user=localStorage.getItem("currentUser");
+  if (c===1) poll.v1++; else poll.v2++;
+  votedUsers.push(user);
+  localStorage.setItem("poll",JSON.stringify(poll));
+  localStorage.setItem("votedUsers",JSON.stringify(votedUsers));
+  loadVoting();
+}
+
+// ADMIN COMPLETE POLL
+function completePoll() {
+  pollCompleted=true;
+  localStorage.setItem("pollCompleted",true);
+  adminBox.classList.add("hidden");
+  showResultForUser();
+}
+
+// SHOW RESULT
+function showResultForUser() {
+  userBox.classList.add("hidden");
+  adminBox.classList.add("hidden");
+  resultBox.classList.remove("hidden");
+
+  resultArea.innerHTML=`
+    <p>${poll.c1} : ${poll.v1}</p>
+    <p>${poll.c2} : ${poll.v2}</p>`;
+  drawGraph();
+}
+
+// GRAPH
+function drawGraph() {
+  new Chart(document.getElementById("chart"),{
+    type:"bar",
+    data:{
+      labels:[poll.c1,poll.c2],
+      datasets:[{label:"Votes",data:[poll.v1,poll.v2],
+      backgroundColor:["#007bff","#28a745"]}]
+    }
+  });
+}
+
+// CHANGE ADMIN PASSWORD
+function changeAdminPassword() {
+  if (oldPass.value!==ADMIN_PASS) { alert("Old password incorrect"); return; }
+  ADMIN_PASS=newAdminPass.value;
+  localStorage.setItem("adminPass",ADMIN_PASS);
+  alert("Password changed");
+}
+</script>
+
+</body>
+</html>
